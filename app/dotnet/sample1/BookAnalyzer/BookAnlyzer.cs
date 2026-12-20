@@ -23,10 +23,10 @@ public class AnalyzerService
         _chatClient = new OllamaApiClient(httpClient, modelId);
     }
 
-    public async Task<AnalysisResult?> AnalyzeAsync(string filePath)
+    public async Task<AnalysisResult?> AnalyzeAsync(string filePath, int pageLength)
     {
 
-        var extractedText = ExtractText(filePath);
+        var extractedText = ExtractText(filePath, pageLength);
 
         if (string.IsNullOrWhiteSpace(extractedText))
             throw new InvalidOperationException("No readable text found.");

@@ -2,7 +2,9 @@ using BookAnalyzer;
 
 if (args.Length == 0)
 {
-    Console.WriteLine("Usage: BookAnalyzer <pdf-path>");
+    Console.WriteLine("Usage: BookAnalyzer <pdf-path> [page-length]");
+    Console.WriteLine("  <pdf-path>    Path to the PDF file (required)");
+    Console.WriteLine("  [page-length] Number of pages to process from the start (optional, default: all pages)");
     return;
 }
 
@@ -14,6 +16,17 @@ if (!File.Exists(pdfPath))
     return;
 }
 
+int pageLength = 10; // default = process 10 pages
+
+if (args.Length > 1)
+{
+    if (!int.TryParse(args[1], out int parsedPageLength) || parsedPageLength <= 0)
+    {
+        Console.WriteLine($"Invalid page length: '{args[1]}'. Must be a positive integer.");
+        return;
+    }
+    pageLength = parsedPageLength;
+}
 
 Console.ForegroundColor = ConsoleColor.Cyan;
 Console.WriteLine("=================================================");
@@ -25,7 +38,7 @@ Console.WriteLine($"\n[+] Processing file: {pdfPath}");
 
 var analyzer = new AnalyzerService(modelId: "phi4-mini");
 
-var result = await analyzer.AnalyzeAsync(pdfPath);
+var result = await analyzer.AnalyzeAsync(pdfPath, pageLength);
 
 
 if (result == null)

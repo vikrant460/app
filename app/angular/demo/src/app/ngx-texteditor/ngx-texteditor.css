@@ -1,9 +1,0 @@
-.NgxEditor__Wrapper {
-    min-height: 400px;
-    min-width: 400px;
-}
-
-.NgxEditor__Wrapper ngx-editor-menu {
-    margin-bottom: 8px;
-    /* some spacing before editor */
-}
