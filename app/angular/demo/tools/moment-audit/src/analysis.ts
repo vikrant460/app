@@ -20,7 +20,7 @@ import { findCareReasons } from './usage-checks';
 export interface MomentUsage {
   filePath: string;
   line: number;
-  pattern: string; // e.g. "moment().add().format()"
+  pattern: string;
   apis: string[];
   careReasons: string[];
   isTestFile: boolean;
@@ -54,7 +54,6 @@ const PATTERNS_TO_SKIP = [
   '!**/*.d.ts',
 ];
 
-// Nx names packages "npm:moment", or "npm:moment@2.29.4" when several versions exist
 function isNpmPackage(dependencyTarget: string, packageName: string): boolean {
   const npmNodeName = `npm:${packageName}`;
   return (
@@ -211,7 +210,7 @@ function loadProjectSourceFiles(
         sourceFile
           .getFilePath()
           .toLowerCase()
-          .startsWith(absolutePathFilter.toLowerCase()), // Windows paths are case-insensitive
+          .startsWith(absolutePathFilter.toLowerCase()),
     );
 }
 
