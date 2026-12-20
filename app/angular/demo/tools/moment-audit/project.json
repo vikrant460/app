@@ -19,6 +19,14 @@
       "options": {
         "command": "node dist/{projectRoot}/main.js"
       }
+    },
+    "migrate": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["build"],
+      "options": {
+        "command": "node dist/{projectRoot}/migrate.js"
+      }
     }
   }
 }

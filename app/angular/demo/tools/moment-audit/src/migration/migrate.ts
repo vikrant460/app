@@ -1,128 +1,48 @@
-import { resolve } from 'node:path';
-import { Node, SyntaxKind } from 'ts-morph';
-import type { SourceFile } from 'ts-morph';
-import {
-  assertPackageResolvable,
-  createTypeScriptProject,
-  findPackageChains,
-} from '../analysis';
-import { convertChain } from './migration-rules';
-import type { Replacement, RuleContext } from './migration-rules';
+import { relative, resolve } from 'node:path';
+import { workspaceRoot } from '@nx/devkit';
+import { assertPackageResolvable, createTypeScriptProject } from '../analysis';
+import { planFileMigration } from './migration-plan';
+import { printFilePlan } from './migration-report';
+import type { WriteOutcome } from './migration-report';
+import { writeFileMigration } from './migration-writer';
 
 const PACKAGE_NAMES = ['moment', 'moment-timezone'];
-
-interface PlannedReplacement {
-  node: Node;
-  line: number;
-  before: string;
-  replacement: Replacement;
-}
-
-interface Warning {
-  line: number;
-  message: string;
-}
-
-function planFileMigration(sourceFile: SourceFile, context: RuleContext) {
-  const planned: PlannedReplacement[] = [];
-  const warnings: Warning[] = [];
-
-  findPackageChains(sourceFile, PACKAGE_NAMES).forEach((chain) => {
-    const line = chain.outermostCall.getStartLineNumber();
-    const result = convertChain(chain, context);
-
-    if ('warning' in result) {
-      warnings.push({ line, message: result.warning });
-    } else {
-      planned.push({
-        node: chain.outermostCall,
-        line,
-        before: chain.outermostCall.getText(),
-        replacement: result.replacement,
-      });
-    }
-  });
-
-  return { planned, warnings };
-}
-
-function applyReplacements(
-  sourceFile: SourceFile,
-  planned: PlannedReplacement[],
-): void {
-  [...planned]
-    .sort((a, b) => b.node.getStart() - a.node.getStart())
-    .forEach(({ node, replacement }) => {
-      if (!node.wasForgotten()) node.replaceWithText(replacement.text);
-    });
-
-  const importsNeeded = new Set(
-    planned.map(
-      ({ replacement }) =>
-        `${replacement.importFrom}|${replacement.importName}`,
-    ),
+const USAGE =
+  'Usage: migrate <file.ts> [more files] (--dry-run | --write) [--partial] [--assume-iso-strings]';
+const SUPPORTED_FLAGS = [
+  '--dry-run',
+  '--write',
+  '--partial',
+  '--assume-iso-strings',
+];
+function readArguments() {
+  const args = process.argv.slice(2);
+  const unknownFlags = args.filter(
+    (arg) => arg.startsWith('--') && !SUPPORTED_FLAGS.includes(arg),
   );
-  importsNeeded.forEach((entry) => {
-    const [moduleSpecifier, name] = entry.split('|');
-    const alreadyImported = sourceFile
-      .getImportDeclarations()
-      .some(
-        (declaration) =>
-          declaration.getModuleSpecifierValue() === moduleSpecifier &&
-          declaration
-            .getNamedImports()
-            .some((named) => named.getName() === name),
-      );
-    if (!alreadyImported) {
-      sourceFile.addImportDeclaration({
-        moduleSpecifier,
-        namedImports: [name],
-      });
-    }
-  });
-}
+  if (unknownFlags.length > 0) {
+    throw new Error(`Unknown option: ${unknownFlags.join(', ')}. ${USAGE}`);
+  }
 
-function removeUnusedMomentImports(sourceFile: SourceFile): void {
-  sourceFile
-    .getImportDeclarations()
-    .filter((declaration) =>
-      PACKAGE_NAMES.includes(declaration.getModuleSpecifierValue()),
-    )
-    .forEach((declaration) => {
-      const localNames = [
-        declaration.getDefaultImport()?.getText(),
-        declaration.getNamespaceImport()?.getText(),
-        ...declaration
-          .getNamedImports()
-          .map((named) => named.getAliasNode()?.getText() ?? named.getName()),
-      ].filter((name): name is string => name !== undefined);
+  const isDryRun = args.includes('--dry-run');
+  const shouldWrite = args.includes('--write');
+  if (isDryRun === shouldWrite) {
+    throw new Error(`Pass exactly one of --dry-run or --write. ${USAGE}`);
+  }
+  const filePaths = args.filter((arg) => !arg.startsWith('--'));
+  if (filePaths.length === 0)
+    throw new Error(`Pass at least one file. ${USAGE}`);
 
-      const stillReferenced = sourceFile
-        .getDescendantsOfKind(SyntaxKind.Identifier)
-        .some(
-          (identifier) =>
-            localNames.includes(identifier.getText()) &&
-            !identifier.getFirstAncestorByKind(SyntaxKind.ImportDeclaration),
-        );
-
-      if (!stillReferenced) declaration.remove();
-    });
+  return {
+    filePaths,
+    shouldWrite,
+    allowPartial: args.includes('--partial'),
+    context: { assumeIsoStrings: args.includes('--assume-iso-strings') },
+  };
 }
 
 function main(): void {
-  const args = process.argv.slice(2);
-  const filePaths = args.filter((arg) => !arg.startsWith('--'));
-  const shouldWrite = args.includes('--write');
-  const allowPartial = args.includes('--partial');
-  const context: RuleContext = {
-    assumeIsoStrings: args.includes('--assume-iso-strings'),
-  };
-
-  if (filePaths.length === 0) {
-    throw new Error(
-      'Pass at least one file: node dist/tools/moment-audit/migrate.js <file.ts> [--write] [--partial] [--assume-iso-strings]',
-    );
-  }
+  const { filePaths, shouldWrite, allowPartial, context } = readArguments();
 
   const project = createTypeScriptProject();
   PACKAGE_NAMES.forEach((name) => assertPackageResolvable(project, name));
@@ -131,27 +51,19 @@ function main(): void {
     const sourceFile = project.addSourceFileAtPath(
       resolve(process.cwd(), filePath),
     );
-    const { planned, warnings } = planFileMigration(sourceFile, context);
+    const plan = planFileMigration(sourceFile, PACKAGE_NAMES, context);
 
-    console.log(`\n${filePath}`);
-    planned.forEach(({ line, before, replacement }) =>
-      console.log(`  line ${line}: ${before}\n         -> ${replacement.text}`),
-    );
-    warnings.forEach(({ line, message }) =>
-      console.warn(`  WARNING line ${line}: ${message}`),
-    );
+    const hasBlockingWarnings = plan.warnings.length > 0 && !allowPartial;
+    const outcome: WriteOutcome = !shouldWrite
+      ? 'dry-run'
+      : hasBlockingWarnings || plan.replacements.length === 0
+        ? 'blocked-by-warnings'
+        : 'written';
 
-    const canWrite = warnings.length === 0 || allowPartial;
-    if (!shouldWrite) return console.log('  (dry run, nothing written)');
-    if (!canWrite)
-      return console.log('  not written: fix the warnings or use --partial');
-
-    applyReplacements(sourceFile, planned);
-    removeUnusedMomentImports(sourceFile);
-    sourceFile.saveSync();
-    console.log(
-      `  written (${planned.length} replaced, ${warnings.length} left for review)`,
-    );
+    if (outcome === 'written') {
+      writeFileMigration(sourceFile, plan, PACKAGE_NAMES);
+    }
+    printFilePlan(relative(workspaceRoot, plan.filePath), plan, outcome);
   });
 }
 
