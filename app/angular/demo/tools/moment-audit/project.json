@@ -1,0 +1,24 @@
+{
+  "name": "moment-audit",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "tools/moment-audit/src",
+  "tags": [],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist/{projectRoot}"],
+      "options": {
+        "command": "node ./node_modules/typescript/bin/tsc -p {projectRoot}/tsconfig.json && node dist/{projectRoot}/main.js"
+      }
+    },
+    "scan": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["build"],
+      "options": {
+        "command": "node dist/{projectRoot}/main.js"
+      }
+    }
+  }
+}
