@@ -1,5 +1,3 @@
-// tools/moment-audit/src/console-report.ts
-// Console output only: no analysis in this file.
 import {
   countUsagesByPattern,
   countUsagesInCode,
@@ -19,7 +17,6 @@ const formatColumns = (name: string, ...numbers: (string | number)[]): string =>
 const testMark = (filePath: string): string =>
   isTestFile(filePath) ? '  (test)' : '';
 
-// A short note at the end of a row, only when something needs explaining
 function describeRow({
   directPackages,
   relatedPackages,
@@ -43,7 +40,6 @@ function printSection(title: string, lines: string[]): void {
   lines.forEach((line) => console.log(`${DETAIL_INDENT}  ${line}`));
 }
 
-// Detailed view: what this project depends on, and what to look at before migrating it
 function printDetails({
   directPackages,
   relatedPackages,
@@ -180,7 +176,6 @@ Examples:
   nx run moment-audit:scan --patterns                add the usage-pattern list`);
 }
 
-// Only printed when asked: --patterns
 export function printUsagePatterns(projectUsages: ProjectUsage[]): void {
   console.log(
     '\nUsage patterns (one usage = one expression, e.g. moment().add(1).format() counts once)',

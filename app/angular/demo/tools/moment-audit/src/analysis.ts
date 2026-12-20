@@ -1,5 +1,3 @@
-// tools/moment-audit/src/analysis.ts
-// Analysis only: no console output in this file.
 import { workspaceRoot } from '@nx/devkit';
 import type { ProjectGraph } from '@nx/devkit';
 import { Node, Project, SyntaxKind, ts } from 'ts-morph';
@@ -19,24 +17,23 @@ import {
 import type { MigrationNote } from './migration-notes';
 import { findCareReasons } from './usage-checks';
 
-// One usage = one chain of package calls, e.g. moment().subtract(1, 'day').format('L')
 export interface MomentUsage {
   filePath: string;
   line: number;
-  pattern: string; // "moment().subtract().format()"
-  apis: string[]; // ["moment()", ".subtract()", ".format()"]
-  careReasons: string[]; // why this usage needs extra care when migrating (empty = plain usage)
+  pattern: string; // e.g. "moment().add().format()"
+  apis: string[];
+  careReasons: string[];
   isTestFile: boolean;
 }
 
 export interface ProjectUsage {
   projectName: string;
   projectType: string | undefined;
-  directPackages: string[]; // moment / moment-timezone, if the project depends on them (per Nx)
-  relatedPackages: string[]; // packages that need moment, e.g. material-moment-adapter (per Nx)
+  directPackages: string[];
+  relatedPackages: string[];
   usages: MomentUsage[];
-  importingFileCount: number; // files that import the package, even if they use nothing
-  notes: MigrationNote[]; // only filled for the detailed view
+  importingFileCount: number;
+  notes: MigrationNote[];
 }
 
 export interface AnalysisOptions {
@@ -45,6 +42,8 @@ export interface AnalysisOptions {
   absolutePathFilter?: string;
   includeNotes: boolean;
 }
+
+export type SortBy = 'usages' | 'name';
 
 const PATTERNS_TO_SKIP = [
   '!**/node_modules/**',
@@ -55,9 +54,7 @@ const PATTERNS_TO_SKIP = [
   '!**/*.d.ts',
 ];
 
-// ---------- Which projects depend on which packages? (Nx) ----------
-
-// Nx names npm packages "npm:moment" (or "npm:moment@2.29.4" when several versions exist)
+// Nx names packages "npm:moment", or "npm:moment@2.29.4" when several versions exist
 function isNpmPackage(dependencyTarget: string, packageName: string): boolean {
   const npmNodeName = `npm:${packageName}`;
   return (
@@ -90,7 +87,6 @@ export function findProjectsUsingPackages(
   );
 }
 
-// Packages that need moment (@angular/material-moment-adapter, ngx-moment, ...), from Nx's npm dependency graph
 export function findRelatedPackageNames(
   projectGraph: ProjectGraph,
   packageNames: string[],
@@ -99,7 +95,6 @@ export function findRelatedPackageNames(
   const packageNameOf = (nodeName: string): string =>
     externalNodes[nodeName]?.data.packageName ?? nodeName.replace(/^npm:/, '');
 
-  // "npm:moment" -> ["npm:moment-timezone", ...] (packages that depend on it)
   const dependentsByNode = new Map<string, string[]>();
   Object.entries(projectGraph.dependencies)
     .filter(([source]) => source.startsWith('npm:'))
@@ -132,8 +127,6 @@ export function findRelatedPackageNames(
   const dependingByGraph = [...collectDependents(startNodes, new Set())].map(
     packageNameOf,
   );
-
-  // Safety net: also packages whose name contains the package name (ngx-moment, ...), in case Nx has no link
   const dependingByName = Object.values(externalNodes)
     .map((externalNode) => externalNode.data.packageName)
     .filter((name) =>
@@ -144,8 +137,6 @@ export function findRelatedPackageNames(
     (name) => !packageNames.includes(name),
   );
 }
-
-// ---------- TypeScript project setup ----------
 
 export function createTypeScriptProject(): Project {
   const baseTsConfigPath = ['tsconfig.base.json', 'tsconfig.json']
@@ -158,7 +149,6 @@ export function createTypeScriptProject(): Project {
   });
 }
 
-// Stops the run instead of silently reporting 0 when TypeScript cannot see the package's types
 export function assertPackageResolvable(
   typeScriptProject: Project,
   packageName: string,
@@ -185,9 +175,6 @@ export function assertPackageResolvable(
   }
 }
 
-// ---------- Which files belong to which project? (Nx) ----------
-
-// A file belongs to the project with the longest matching root (handles nested projects)
 function createOwnerFinder(
   projectGraph: ProjectGraph,
 ): (absoluteFilePath: string) => string | undefined {
@@ -224,13 +211,10 @@ function loadProjectSourceFiles(
         sourceFile
           .getFilePath()
           .toLowerCase()
-          .startsWith(absolutePathFilter.toLowerCase()),
-    ); // lower-cased because Windows paths are case-insensitive ("C:" vs "c:")
+          .startsWith(absolutePathFilter.toLowerCase()), // Windows paths are case-insensitive
+    );
 }
 
-// ---------- Which calls are package calls, and how are they chained? (TypeScript) ----------
-
-// moment() | moment.utc() | .format()  (static functions vs methods on a moment value)
 function describeApi(declaration: Node, packageName: string): string {
   const symbolName = declaration.getSymbol()?.getName();
 
@@ -256,7 +240,6 @@ function skipWrappers(node: Node): Node {
     : node;
 }
 
-// In moment().add(1).format(), the receiver of .format() is the call moment().add(1)
 function findReceiverCall(call: CallExpression): CallExpression | undefined {
   const callee = call.getExpression();
   if (!Node.isPropertyAccessExpression(callee)) return undefined;
@@ -265,7 +248,6 @@ function findReceiverCall(call: CallExpression): CallExpression | undefined {
   return Node.isCallExpression(receiver) ? receiver : undefined;
 }
 
-// [moment(), .add(), .format()] as call nodes, starting from the first call in the chain
 function collectChainCalls(
   call: CallExpression,
   labelsByCall: Map<CallExpression, string>,
@@ -285,7 +267,6 @@ export function findPackageUsages(
   const typeChecker = sourceFile.getProject().getTypeChecker();
   const filePath = sourceFile.getFilePath();
 
-  // A call is a package call when the function being called is declared inside node_modules/<package>
   const labelledCalls = sourceFile
     .getDescendantsOfKind(SyntaxKind.CallExpression)
     .flatMap((call) => {
@@ -305,8 +286,6 @@ export function findPackageUsages(
     });
   const labelsByCall = new Map(labelledCalls);
   const packageCalls = [...labelsByCall.keys()];
-
-  // Calls that another package call is made on are part of a longer chain, not usages of their own
   const callsInsideLongerChains = new Set(packageCalls.map(findReceiverCall));
 
   return packageCalls
@@ -325,7 +304,6 @@ export function findPackageUsages(
     });
 }
 
-// import / import type / export ... from: counted when the module resolves into one of the packages
 function importsPackage(
   sourceFile: SourceFile,
   packageNames: string[],
@@ -341,8 +319,6 @@ function importsPackage(
     );
   });
 }
-
-// ---------- Putting it together ----------
 
 export function analyzeProject(
   projectGraph: ProjectGraph,
@@ -366,7 +342,6 @@ export function analyzeProject(
     relatedPackageNames,
   );
 
-  // A project that does not depend on moment (per Nx) has no direct usage: skip reading its files unless notes are wanted
   const needsFileScan = directPackages.length > 0 || includeNotes;
   const sourceFiles = needsFileScan
     ? loadProjectSourceFiles(
@@ -397,7 +372,6 @@ export function analyzeProject(
   };
 }
 
-// [["moment().format()", 9], ["moment().add().format()", 3], ...] sorted by most used
 export function countUsagesByPattern(
   usages: MomentUsage[],
 ): [string, number][] {
@@ -418,9 +392,6 @@ export const countUsagesInCode = (projectUsage: ProjectUsage): number =>
 export const countUsagesInTests = (projectUsage: ProjectUsage): number =>
   projectUsage.usages.filter((usage) => usage.isTestFile).length;
 
-export type SortBy = 'usages' | 'name';
-
-// Default: most usages in code first. Same count: alphabetical.
 export function sortProjectUsages(
   projectUsages: ProjectUsage[],
   sortBy: SortBy,

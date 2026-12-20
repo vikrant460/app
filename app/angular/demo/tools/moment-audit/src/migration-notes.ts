@@ -1,5 +1,3 @@
-// tools/moment-audit/src/migration-notes.ts
-// Extra facts about a file that matter for a safe migration (only computed for the detailed view).
 import { workspaceRoot } from '@nx/devkit';
 import { SyntaxKind } from 'ts-morph';
 import type { SourceFile, TypeReferenceNode } from 'ts-morph';
@@ -13,7 +11,6 @@ export interface MigrationNote {
   text: string;
 }
 
-// Imports of packages that need moment, e.g. @angular/material-moment-adapter
 export function findRelatedPackageReferences(
   sourceFile: SourceFile,
   relatedPackageNames: string[],
@@ -46,7 +43,6 @@ export function findRelatedPackageReferences(
   });
 }
 
-// Places where a Moment value is declared as a type: other code has to pass or receive moment values here
 const TYPE_CONTEXT_BY_KIND = new Map<SyntaxKind, string>([
   [SyntaxKind.Parameter, 'parameter'],
   [SyntaxKind.PropertyDeclaration, 'property'],

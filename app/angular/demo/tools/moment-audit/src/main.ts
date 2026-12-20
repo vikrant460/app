@@ -1,4 +1,3 @@
-// tools/moment-audit/src/main.ts
 // Usage: nx run moment-audit:scan [--apps] [--libs] [--path=libs/shared/ui] [--details] [--patterns]
 //        extras: [--sort=name] [--packages=moment,moment-timezone]    help: --usage
 import { createProjectGraphAsync } from '@nx/devkit';
@@ -18,12 +17,9 @@ import {
   printTotal,
   printUsagePatterns,
 } from './console-report';
+import { assertListedMomentNamesExist } from './usage-checks';
 
-function readFlag(args: string[], flagName: string): string | undefined {
-  return args.find((arg) => arg.startsWith(`--${flagName}=`))?.split('=')[1];
-}
-
-const KNOWN_OPTIONS = [
+const SUPPORTED_OPTIONS = [
   'path',
   'packages',
   'package',
@@ -36,13 +32,17 @@ const KNOWN_OPTIONS = [
   'help',
 ];
 
-// A typo such as --detail should fail loudly, not be ignored
-function assertKnownOptions(args: string[]): void {
+function readFlagValue(args: string[], flagName: string): string | undefined {
+  const prefix = `--${flagName}=`;
+  return args.find((arg) => arg.startsWith(prefix))?.slice(prefix.length);
+}
+
+function assertSupportedOptions(args: string[]): void {
   const unknownOptions = args
     .filter((arg) => arg.startsWith('-'))
     .filter(
       (arg) =>
-        !KNOWN_OPTIONS.includes(arg.replace(/^--?/, '').split('=')[0]) &&
+        !SUPPORTED_OPTIONS.includes(arg.replace(/^--?/, '').split('=')[0]) &&
         arg !== '-h',
     );
 
@@ -55,22 +55,26 @@ function assertKnownOptions(args: string[]): void {
 
 function readArguments() {
   const args = process.argv.slice(2);
-  assertKnownOptions(args);
-  const pathArgument =
-    readFlag(args, 'path') ?? args.find((arg) => !arg.startsWith('--')); // --path=x or just x
+  assertSupportedOptions(args);
+
+  const pathFilterArgument =
+    readFlagValue(args, 'path') ?? args.find((arg) => !arg.startsWith('--'));
   const packagesArgument =
-    readFlag(args, 'packages') ??
-    readFlag(args, 'package') ??
+    readFlagValue(args, 'packages') ??
+    readFlagValue(args, 'package') ??
     'moment,moment-timezone';
 
   return {
     packageNames: packagesArgument.split(','),
     absolutePathFilter:
-      pathArgument && resolve(process.cwd(), pathArgument).replace(/\\/g, '/'),
-    sortBy: (readFlag(args, 'sort') === 'name' ? 'name' : 'usages') as SortBy,
+      pathFilterArgument &&
+      resolve(process.cwd(), pathFilterArgument).replace(/\\/g, '/'),
+    sortBy: (readFlagValue(args, 'sort') === 'name'
+      ? 'name'
+      : 'usages') as SortBy,
     onlyApps: args.includes('--apps'),
     onlyLibs: args.includes('--libs'),
-    showDetails: args.includes('--details') || pathArgument !== undefined, // a path always gives the detailed view
+    showDetails: args.includes('--details') || pathFilterArgument !== undefined, // a path always gives the detailed view
     showPatterns: args.includes('--patterns'),
     showHelp:
       args.includes('--usage') ||
@@ -99,7 +103,6 @@ async function main(): Promise<void> {
   const projectGraph = await createProjectGraphAsync();
   const typeScriptProject = createTypeScriptProject();
 
-  // Only packages that some project actually depends on (moment-timezone may not be installed everywhere)
   const analyzedPackageNames = packageNames.filter(
     (packageName) =>
       findProjectsUsingPackages(projectGraph, [packageName]).length > 0,
@@ -110,27 +113,29 @@ async function main(): Promise<void> {
     );
     return;
   }
+
   analyzedPackageNames.forEach((packageName) =>
     assertPackageResolvable(typeScriptProject, packageName),
-  ); // fail loudly instead of false zeros
+  );
+  assertListedMomentNamesExist(typeScriptProject);
 
   const relatedPackageNames = findRelatedPackageNames(
     projectGraph,
     analyzedPackageNames,
   );
-  const options = {
+  const analysisOptions = {
     packageNames: analyzedPackageNames,
     relatedPackageNames,
     absolutePathFilter,
     includeNotes: showDetails,
   };
 
-  const matchesAppsLibsFlags = (projectName: string): boolean => {
-    const type = projectGraph.nodes[projectName].type;
+  const matchesProjectTypeFilter = (projectName: string): boolean => {
+    const projectType = projectGraph.nodes[projectName].type;
     return (
       (!onlyApps && !onlyLibs) ||
-      (onlyApps && type === 'app') ||
-      (onlyLibs && type === 'lib')
+      (onlyApps && projectType === 'app') ||
+      (onlyLibs && projectType === 'lib')
     );
   };
 
@@ -139,17 +144,22 @@ async function main(): Promise<void> {
       ...analyzedPackageNames,
       ...relatedPackageNames,
     ])
-      .filter(matchesAppsLibsFlags)
+      .filter(matchesProjectTypeFilter)
       .map((projectName) =>
-        analyzeProject(projectGraph, typeScriptProject, projectName, options),
+        analyzeProject(
+          projectGraph,
+          typeScriptProject,
+          projectName,
+          analysisOptions,
+        ),
       )
       .filter(
-        (usage) =>
+        (projectUsage) =>
           !absolutePathFilter ||
-          usage.usages.length > 0 ||
-          usage.importingFileCount > 0 ||
-          usage.notes.length > 0,
-      ), // with a path, show only projects with something in that path
+          projectUsage.usages.length > 0 ||
+          projectUsage.importingFileCount > 0 ||
+          projectUsage.notes.length > 0,
+      ),
     sortBy,
   );
 
