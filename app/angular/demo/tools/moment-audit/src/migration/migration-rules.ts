@@ -1,6 +1,6 @@
 import { Node } from 'ts-morph';
 import type { CallExpression } from 'ts-morph';
-import { toAngularDatePattern } from './format-tokens';
+import { toAngularDatePattern } from '../format-tokens';
 
 export interface RuleContext {
   assumeIsoStrings: boolean;

@@ -5,7 +5,7 @@ import {
   assertPackageResolvable,
   createTypeScriptProject,
   findPackageChains,
-} from './analysis';
+} from '../analysis';
 import { convertChain } from './migration-rules';
 import type { Replacement, RuleContext } from './migration-rules';
 

@@ -13,8 +13,8 @@ import {
 import {
   findMomentTypeReferences,
   findRelatedPackageReferences,
-} from './migration-notes';
-import type { MigrationNote } from './migration-notes';
+} from './migration/migration-notes';
+import type { MigrationNote } from './migration/migration-notes';
 import { findCareReasons } from './usage-checks';
 
 export interface MomentUsage {

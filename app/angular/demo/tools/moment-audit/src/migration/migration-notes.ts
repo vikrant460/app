@@ -2,7 +2,7 @@ import { workspaceRoot } from '@nx/devkit';
 import { SyntaxKind } from 'ts-morph';
 import type { SourceFile, TypeReferenceNode } from 'ts-morph';
 import { relative } from 'node:path';
-import { findOwningPackage } from './file-helpers';
+import { findOwningPackage } from '../file-helpers';
 
 export interface MigrationNote {
   kind: 'related-package' | 'moment-type';
