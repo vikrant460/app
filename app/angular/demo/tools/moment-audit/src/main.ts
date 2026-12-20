@@ -1,5 +1,3 @@
-// Usage: nx run moment-audit:scan [--apps] [--libs] [--path=libs/shared/ui] [--details] [--patterns]
-//        extras: [--sort=name] [--packages=moment,moment-timezone]    help: --usage
 import { createProjectGraphAsync } from '@nx/devkit';
 import { resolve } from 'node:path';
 import {
@@ -17,7 +15,6 @@ import {
   printTotal,
   printUsagePatterns,
 } from './console-report';
-import { assertListedMomentNamesExist } from './usage-checks';
 
 const SUPPORTED_OPTIONS = [
   'path',
@@ -117,8 +114,6 @@ async function main(): Promise<void> {
   analyzedPackageNames.forEach((packageName) =>
     assertPackageResolvable(typeScriptProject, packageName),
   );
-  assertListedMomentNamesExist(typeScriptProject);
-
   const relatedPackageNames = findRelatedPackageNames(
     projectGraph,
     analyzedPackageNames,
