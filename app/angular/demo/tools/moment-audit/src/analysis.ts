@@ -259,12 +259,17 @@ function collectChainCalls(
   return [...receiverCalls, call];
 }
 
-export function findPackageUsages(
+export interface PackageChain {
+  outermostCall: CallExpression;
+  calls: CallExpression[];
+  apis: string[];
+}
+
+export function findPackageChains(
   sourceFile: SourceFile,
   packageNames: string[],
-): MomentUsage[] {
+): PackageChain[] {
   const typeChecker = sourceFile.getProject().getTypeChecker();
-  const filePath = sourceFile.getFilePath();
 
   const labelledCalls = sourceFile
     .getDescendantsOfKind(SyntaxKind.CallExpression)
@@ -290,17 +295,31 @@ export function findPackageUsages(
   return packageCalls
     .filter((call) => !callsInsideLongerChains.has(call))
     .map((outermostCall) => {
-      const chainCalls = collectChainCalls(outermostCall, labelsByCall);
-      const apis = chainCalls.map((call) => labelsByCall.get(call) ?? '?');
+      const calls = collectChainCalls(outermostCall, labelsByCall);
       return {
-        filePath: relative(workspaceRoot, filePath),
-        line: outermostCall.getStartLineNumber(),
-        pattern: apis.join(''),
-        apis,
-        careReasons: findCareReasons(chainCalls, apis),
-        isTestFile: isTestFile(filePath),
+        outermostCall,
+        calls,
+        apis: calls.map((call) => labelsByCall.get(call) ?? '?'),
       };
     });
+}
+
+export function findPackageUsages(
+  sourceFile: SourceFile,
+  packageNames: string[],
+): MomentUsage[] {
+  const filePath = sourceFile.getFilePath();
+
+  return findPackageChains(sourceFile, packageNames).map(
+    ({ outermostCall, calls, apis }) => ({
+      filePath: relative(workspaceRoot, filePath),
+      line: outermostCall.getStartLineNumber(),
+      pattern: apis.join(''),
+      apis,
+      careReasons: findCareReasons(calls, apis),
+      isTestFile: isTestFile(filePath),
+    }),
+  );
 }
 
 function importsPackage(
