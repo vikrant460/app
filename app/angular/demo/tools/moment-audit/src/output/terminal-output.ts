@@ -1,4 +1,11 @@
-import type { Importer, MomentFileReport, Reference, Report } from '../report';
+import type {
+  Importer,
+  MomentFileReport,
+  Reference,
+  Report,
+  Usage,
+  UsageSummary,
+} from '../report';
 import type { OutputFormat } from './output-format';
 import {
   TYPES_ONLY_TEXT,
@@ -11,6 +18,9 @@ import {
   plural,
   reallyAffectedText,
   suggestionText,
+  usageSummaryTitle,
+  usageSummaryLine,
+  constructionsLine,
 } from './wording';
 
 interface Row {
@@ -54,7 +64,9 @@ function summaryLines(report: Report): string[] {
       ? [
           field(
             'Shared with others',
-            `${plural(sharedCount, 'file')} imported by other projects`,
+            sharedCount === 0
+              ? 'not imported by other projects'
+              : `${plural(sharedCount, 'file')} imported by other projects`,
           ),
         ]
       : []),
@@ -65,12 +77,26 @@ function callRows(file: MomentFileReport): Row[] {
   if (file.usages.length === 0) {
     return [{ location: file.filePath, text: TYPES_ONLY_TEXT }];
   }
-  return file.usages.map((usage) => ({
+
+  const groups = new Map<string, { usage: Usage; count: number }>();
+  for (const usage of file.usages) {
+    const key = `${usage.line}:${usage.pattern}:${usage.method ?? ''}`;
+    const group = groups.get(key);
+    if (group) {
+      group.count += 1;
+    } else {
+      groups.set(key, { usage, count: 1 });
+    }
+  }
+
+  return [...groups.values()].map(({ usage, count }) => ({
     location: locationOf(usage.filePath, usage.line),
-    text: momentCallText(file, usage),
+    text:
+      count > 1
+        ? `${momentCallText(file, usage)} (called ${count} times)`
+        : momentCallText(file, usage),
   }));
 }
-
 function callLines({ files }: Report): string[] {
   return renderLines(
     files.flatMap((file, index) => [
@@ -134,15 +160,60 @@ function sharedCodeLines(file: MomentFileReport): string[] {
 }
 
 function render(report: Report): string {
-  if (report.files.length === 0) {
-    return `No moment usage found under ${report.path}`;
+  function sameSummary(a: UsageSummary[], b: UsageSummary[]): boolean {
+    return JSON.stringify(a) === JSON.stringify(b);
   }
+
+  const libSummary = report.usageSummary ?? [];
+  const perFileSections = report.files.flatMap((file) => {
+    const fileSummary = file.usageSummary ?? [];
+    return sameSummary(fileSummary, libSummary) ? [] : fileUsageSection(file);
+  });
   return [
     ...summaryLines(report),
+    ...constructionLines(report),
+    ...topUsageLines(report),
     ...section('MOMENT CALLS'),
     ...callLines(report),
+    ...perFileSections,
     ...report.files.flatMap(sharedCodeLines),
   ].join('\n');
 }
+function usageSummaryRows(summaries: UsageSummary[]): Row[] {
+  return summaries.map((s) => ({
+    location: usageSummaryTitle(s),
+    text: usageSummaryLine(s),
+  }));
+}
 
+function topUsageLines(report: Report): string[] {
+  const summary = report.usageSummary;
+  if (!summary || summary.length === 0) return [];
+  return [
+    '',
+    'Top moment methods (most used first)',
+    ...renderLines(usageSummaryRows(summary)),
+  ];
+}
+
+function constructionLines(report: Report): string[] {
+  const list = report.constructions ?? [];
+  if (list.length === 0) return [];
+  return [
+    '',
+    'Moment created, used later',
+    ...list.map((s) => `    ${constructionsLine(s)}`),
+  ];
+}
+
+function fileUsageSection(file: MomentFileReport): string[] {
+  const summary = file.usageSummary ?? [];
+  if (summary.length === 0) return [];
+  return [
+    ...section(
+      `Most used moment methods in ${file.filePath} (${plural(file.usages.length, 'step')})`,
+    ),
+    ...renderLines(usageSummaryRows(summary)),
+  ];
+}
 export const terminalOutput: OutputFormat = { render };

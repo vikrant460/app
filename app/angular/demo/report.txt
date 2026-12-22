@@ -1,0 +1,68 @@
+MOMENT AUDIT  libs/app-ui
+------------------------------------------------------------------------
+Packages            moment, moment-timezone
+Files with moment   1 (32 moment steps)
+Shared with others  not imported by other projects
+
+Moment created, used later
+    5 places in 1 file turn an existing date or string into a moment
+    1 place in 1 file create a moment for "now"
+
+Top moment methods (most used first)
+    .format()      8 calls in 1 file
+    .add()         3 calls in 1 file
+    .clone()       1 call in 1 file
+    .diff()        1 call in 1 file
+    .duration()    1 call in 1 file
+    .endOf()       1 call in 1 file
+    .fromNow()     1 call in 1 file
+    .humanize()    1 call in 1 file
+    .isBefore()    1 call in 1 file
+    .isBetween()   1 call in 1 file
+    .isSame()      1 call in 1 file
+    .isValid()     1 call in 1 file
+    .locale()      1 call in 1 file
+    .startOf()     1 call in 1 file
+    .subtract()    1 call in 1 file
+    .unix()        1 call in 1 file
+    .utc()         1 call in 1 file
+
+MOMENT CALLS
+------------------------------------------------------------------------
+    libs/app-ui/src/lib/samples/moment-usages.ts:11    moment() (called 2 times)
+    libs/app-ui/src/lib/samples/moment-usages.ts:15    .format()
+    libs/app-ui/src/lib/samples/moment-usages.ts:18    .format()
+    libs/app-ui/src/lib/samples/moment-usages.ts:22    .format()
+    libs/app-ui/src/lib/samples/moment-usages.ts:26    .format()
+    libs/app-ui/src/lib/samples/moment-usages.ts:30    .format()
+    libs/app-ui/src/lib/samples/moment-usages.ts:35    moment()
+    libs/app-ui/src/lib/samples/moment-usages.ts:39    moment()
+    libs/app-ui/src/lib/samples/moment-usages.ts:43    .unix()
+    libs/app-ui/src/lib/samples/moment-usages.ts:47    .isValid()
+    libs/app-ui/src/lib/samples/moment-usages.ts:52    .add()
+    libs/app-ui/src/lib/samples/moment-usages.ts:56    .subtract()
+    libs/app-ui/src/lib/samples/moment-usages.ts:60    .startOf()
+    libs/app-ui/src/lib/samples/moment-usages.ts:64    .endOf()
+    libs/app-ui/src/lib/samples/moment-usages.ts:69    .isBefore()
+    libs/app-ui/src/lib/samples/moment-usages.ts:69    moment()
+    libs/app-ui/src/lib/samples/moment-usages.ts:73    .isSame()
+    libs/app-ui/src/lib/samples/moment-usages.ts:77    .isBetween()
+    libs/app-ui/src/lib/samples/moment-usages.ts:81    .diff()
+    libs/app-ui/src/lib/samples/moment-usages.ts:81    moment()
+    libs/app-ui/src/lib/samples/moment-usages.ts:86    .add()
+    libs/app-ui/src/lib/samples/moment-usages.ts:86    .clone()
+    libs/app-ui/src/lib/samples/moment-usages.ts:90    .add()
+    libs/app-ui/src/lib/samples/moment-usages.ts:96    .format()
+    libs/app-ui/src/lib/samples/moment-usages.ts:100   .format()
+    libs/app-ui/src/lib/samples/moment-usages.ts:100   .utc()
+    libs/app-ui/src/lib/samples/moment-usages.ts:105   .duration()
+    libs/app-ui/src/lib/samples/moment-usages.ts:105   .humanize()
+    libs/app-ui/src/lib/samples/moment-usages.ts:109   .fromNow()
+    libs/app-ui/src/lib/samples/moment-usages.ts:113   .format()
+    libs/app-ui/src/lib/samples/moment-usages.ts:113   .locale()
+
+SHARED CODE  libs/app-ui/src/lib/samples/moment-usages.ts
+------------------------------------------------------------------------
+Could be affected   2 projects (everything that uses app-ui)
+Really affected     no other project
+

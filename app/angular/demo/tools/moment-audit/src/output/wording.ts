@@ -4,6 +4,7 @@ import type {
   Reference,
   Report,
   Usage,
+  UsageSummary,
 } from '../report';
 
 export const TYPES_ONLY_TEXT = 'imports moment, no calls (types only)';
@@ -16,14 +17,17 @@ export const locationOf = (filePath: string, line: number): string =>
 
 export function filesWithMomentText({ files }: Report): string {
   const callCount = files.reduce((sum, file) => sum + file.usages.length, 0);
-  return `${files.length} (${plural(callCount, 'moment call')})`;
+  return `${files.length} (${plural(callCount, 'moment step')})`;
 }
 
 export const momentCallText = (
   { importsMoment }: MomentFileReport,
-  { pattern }: Usage,
-): string =>
-  importsMoment ? pattern : `${pattern} (moment comes from another project)`;
+  { pattern, method }: Usage,
+): string => {
+  const isConstructor = !method || method.startsWith('moment');
+  const label = isConstructor ? pattern : `.${method}()`;
+  return importsMoment ? label : `${label} (moment comes from another project)`;
+};
 
 export const couldBeAffectedText = (
   projectName: string,
@@ -55,3 +59,16 @@ export const importText = ({ importedNames }: Reference): string =>
 
 export const momentCallInUserText = ({ pattern }: Usage): string =>
   `calls moment: ${pattern}`;
+export const usageSummaryTitle = ({ method }: UsageSummary): string =>
+  method.startsWith('moment') ? 'moment()' : `.${method}()`;
+
+export const usageSummaryLine = ({ count, files }: UsageSummary): string =>
+  `${plural(count, 'call')} in ${plural(files, 'file')}`;
+
+export const constructionsLine = (summary: UsageSummary): string => {
+  const places = plural(summary.count, 'place');
+  const files = plural(summary.files, 'file');
+  return summary.method === 'moment(value)'
+    ? `${places} in ${files} turn an existing date or string into a moment`
+    : `${places} in ${files} create a moment for "now"`;
+};

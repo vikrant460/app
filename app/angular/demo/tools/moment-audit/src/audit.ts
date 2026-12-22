@@ -1,7 +1,12 @@
 import type { Project } from 'ts-morph';
 import { findExposures } from './exposure';
 import { isTestFile } from './file-helpers';
-import { findUsages, importsPackage } from './moment-usages';
+import {
+  findUsages,
+  importsPackage,
+  summarizeConstructions,
+  summarizeUsages,
+} from './moment-usages';
 import {
   findFilesUnder,
   findPackagesInWorkspace,
@@ -121,9 +126,17 @@ export async function audit(path: string): Promise<Report> {
       projectName,
       importsMoment,
       usages,
+      usageSummary: summarizeUsages(usages),
+      constructions: summarizeConstructions(usages),
       exposure: exposures.get(absolutePath),
     }))
     .sort((a, b) => a.filePath.localeCompare(b.filePath));
 
-  return { path: toWorkspacePath(path), packageNames, files };
+  return {
+    path: toWorkspacePath(path),
+    packageNames,
+    files,
+    usageSummary: summarizeUsages(momentFiles.flatMap((f) => f.usages)),
+    constructions: summarizeConstructions(momentFiles.flatMap((f) => f.usages)),
+  };
 }

@@ -1,7 +1,14 @@
+export interface UsageSummary {
+  method: string; // 'moment' | 'format' | 'add' | 'tz' | ...
+  count: number; // total call sites in scope
+  files: number; // distinct files in scope
+  examplePattern: string;
+}
 export interface Usage {
   filePath: string;
   line: number;
   pattern: string;
+  method: string;
 }
 
 export interface Reference {
@@ -30,10 +37,14 @@ export interface MomentFileReport {
   importsMoment: boolean;
   usages: Usage[];
   exposure: Exposure | undefined;
+  usageSummary: UsageSummary[];
+  constructions: UsageSummary[];
 }
 
 export interface Report {
   path: string;
   packageNames: string[];
   files: MomentFileReport[];
+  usageSummary: UsageSummary[];
+  constructions: UsageSummary[];
 }

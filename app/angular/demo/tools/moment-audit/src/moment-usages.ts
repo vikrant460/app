@@ -3,7 +3,7 @@ import { Node, SyntaxKind, ts } from 'ts-morph';
 import type { CallExpression, SourceFile } from 'ts-morph';
 import { relative } from 'node:path';
 import { findOwningPackage, toPosixPath } from './file-helpers';
-import type { Usage } from './report';
+import type { Usage, UsageSummary } from './report';
 
 function describeCall(declaration: Node, packageName: string): string {
   const name = declaration.getSymbol()?.getName();
@@ -76,16 +76,39 @@ export function findUsages(
   });
 
   const calls = [...descriptions.keys()];
-  const callsWithLongerChain = new Set(calls.map(findReceiverCall));
+  const callsWithLongerChain = new Set<CallExpression>();
+  for (const call of calls) {
+    let receiver = findReceiverCall(call);
+    while (receiver) {
+      callsWithLongerChain.add(receiver);
+      receiver = findReceiverCall(receiver);
+    }
+  }
 
   return calls
     .filter((call) => !callsWithLongerChain.has(call))
-    .map((call) => ({
-      filePath,
-      line: call.getStartLineNumber(),
-      pattern: describeChain(call, descriptions),
-    }))
-    .sort((a, b) => a.line - b.line);
+    .flatMap((call) => {
+      const pattern = describeChain(call, descriptions);
+      const line = call.getStartLineNumber();
+      const methods = getChainMethods(call, descriptions);
+
+      if (methods.length === 0) {
+        const hasArgs = call.getArguments().length > 0;
+        return [
+          {
+            filePath,
+            line,
+            pattern,
+            method: hasArgs ? 'moment(value)' : 'moment()',
+          },
+        ];
+      }
+      return methods.map((method) => ({ filePath, line, pattern, method }));
+    })
+    .sort(
+      (a, b) =>
+        a.line - b.line || (a.method ?? '').localeCompare(b.method ?? ''),
+    );
 }
 
 export function importsPackage(
@@ -102,4 +125,61 @@ export function importsPackage(
       findOwningPackage(resolvedFile.getFilePath(), packageNames) !== undefined
     );
   });
+}
+function getChainMethods(
+  call: CallExpression,
+  descriptions: Map<CallExpression, string>,
+): string[] {
+  const methods: string[] = [];
+  let current: CallExpression | undefined = call;
+  while (current) {
+    const pattern = descriptions.get(current);
+    if (pattern) {
+      const matches = [...pattern.matchAll(/\.([A-Za-z_$][\w$]*)\(/g)].map(
+        (m) => m[1],
+      );
+      methods.unshift(...matches);
+    }
+    current = findReceiverCall(current);
+  }
+  return methods;
+}
+
+function summarize(usages: Usage[]): UsageSummary[] {
+  const byMethod = new Map<string, UsageSummary & { fileSet: Set<string> }>();
+  for (const u of usages) {
+    const method = u.method ?? 'moment';
+    let entry = byMethod.get(method);
+    if (!entry) {
+      entry = {
+        method,
+        count: 0,
+        files: 0,
+        examplePattern: u.pattern,
+        fileSet: new Set(),
+      };
+      byMethod.set(method, entry);
+    }
+    entry.count += 1;
+    entry.fileSet.add(u.filePath);
+  }
+  return [...byMethod.values()]
+    .map(({ fileSet, ...rest }) => ({ ...rest, files: fileSet.size }))
+    .sort(
+      (a, b) =>
+        b.count - a.count ||
+        b.files - a.files ||
+        a.method.localeCompare(b.method),
+    );
+}
+
+const isMomentConstructor = (u: Usage): boolean =>
+  (u.method ?? 'moment').startsWith('moment');
+
+export function summarizeUsages(usages: Usage[]): UsageSummary[] {
+  return summarize(usages.filter((u) => !isMomentConstructor(u)));
+}
+
+export function summarizeConstructions(usages: Usage[]): UsageSummary[] {
+  return summarize(usages.filter(isMomentConstructor));
 }
