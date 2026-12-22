@@ -9,7 +9,7 @@
       "executor": "nx:run-commands",
       "outputs": ["{workspaceRoot}/dist/{projectRoot}"],
       "options": {
-        "command": "node ./node_modules/typescript/bin/tsc -p {projectRoot}/tsconfig.json && node dist/{projectRoot}/main.js"
+        "command": "node ./node_modules/typescript/bin/tsc -p {projectRoot}/tsconfig.json"
       }
     },
     "scan": {
@@ -20,12 +20,15 @@
         "command": "node dist/{projectRoot}/main.js"
       }
     },
-    "migrate": {
+    "check": {
       "executor": "nx:run-commands",
       "cache": false,
-      "dependsOn": ["build"],
       "options": {
-        "command": "node dist/{projectRoot}/migrate.js"
+        "commands": [
+          "node ./node_modules/typescript/bin/tsc -p {projectRoot}/tsconfig.json --noEmit --noUnusedLocals --noUnusedParameters --noImplicitReturns",
+          "npx prettier --check {projectRoot}/src {projectRoot}/project.json"
+        ],
+        "parallel": false
       }
     }
   }

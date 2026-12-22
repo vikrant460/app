@@ -15,3 +15,14 @@ export const findOwningPackage = (
   packageNames.find((packageName) =>
     isPathInsidePackage(filePath, packageName),
   );
+
+export const isInsidePath = (path: string, folder: string): boolean => {
+  const normalizedPath = toPosixPath(path).toLowerCase();
+  const normalizedFolder = toPosixPath(folder)
+    .toLowerCase()
+    .replace(/\/+$/, '');
+  return (
+    normalizedPath === normalizedFolder ||
+    normalizedPath.startsWith(`${normalizedFolder}/`)
+  );
+};
