@@ -1,13 +1,11 @@
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Report } from '../report';
-import { csvOutput } from './csv-output';
 import type { OutputFormat } from './output-format';
 import { terminalOutput } from './terminal-output';
 
 const OUTPUT_FORMATS: Record<string, OutputFormat> = {
   terminal: terminalOutput,
-  csv: csvOutput,
 };
 
 export const OUTPUT_NAMES = Object.keys(OUTPUT_FORMATS);

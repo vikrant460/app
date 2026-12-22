@@ -60,7 +60,9 @@ function findExposuresByFile(
       ({ importsMoment, filePath, projectName }) =>
         importsMoment &&
         !isTestFile(filePath) &&
-        workspace.dependents.all(projectName).size > 0,
+        [...workspace.dependents.all(projectName)].some(
+          (name) => name !== projectName,
+        ),
     )
     .forEach(({ projectName, absolutePath }) =>
       absolutePathsByProject.set(projectName, [

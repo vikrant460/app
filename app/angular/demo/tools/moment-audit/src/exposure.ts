@@ -17,6 +17,15 @@ interface ProjectReference {
   reference: Reference;
 }
 
+function countOtherDependents(
+  dependents: Workspace['dependents'],
+  projectName: string,
+): number {
+  return [...dependents.direct(projectName)].filter(
+    (name) => name !== projectName,
+  ).length;
+}
+
 function findReferencesInFile(
   { packageNames }: ExposureContext,
   { projectName, filePath }: WorkspaceFile,
@@ -24,7 +33,10 @@ function findReferencesInFile(
   momentFilePaths: Set<string>,
 ): ProjectReference[] {
   const importedFrom = findImportsOfFiles(sourceFile, momentFilePaths);
-  if (importedFrom.size === 0) return [];
+
+  if (importedFrom.size === 0) {
+    return [];
+  }
 
   const momentCalls = importsPackage(sourceFile, packageNames)
     ? []
@@ -33,7 +45,12 @@ function findReferencesInFile(
   return [...importedFrom].map(([momentFilePath, { line, names }]) => ({
     projectName,
     momentFilePath,
-    reference: { filePath, line, importedNames: names, momentCalls },
+    reference: {
+      filePath,
+      line,
+      importedNames: names,
+      momentCalls,
+    },
   }));
 }
 
@@ -44,6 +61,7 @@ function findReferencesInProject(
 ): ProjectReference[] {
   const { workspace, typeScriptProject } = context;
   const files = workspace.filesByProject.get(projectName) ?? [];
+
   const sourceFiles = files.map(({ filePath }) =>
     typeScriptProject.addSourceFileAtPath(toAbsolutePath(filePath)),
   );
@@ -55,6 +73,7 @@ function findReferencesInProject(
   sourceFiles.forEach((sourceFile) =>
     typeScriptProject.removeSourceFile(sourceFile),
   );
+
   return references;
 }
 
@@ -79,15 +98,17 @@ function buildExposure(
     );
 
   return {
-    dependentCount: dependents.all(projectName).size,
+    dependentCount: countOtherDependents(dependents, projectName),
+
     importers: [...referencesByProject]
       .map(([importerName, references]) => ({
         projectName: importerName,
         projectType: projectGraph.nodes[importerName].type,
-        dependentCount: dependents.all(importerName).size,
+        dependentCount: countOtherDependents(dependents, importerName),
         references: references.sort(byLocation),
       }))
       .sort((a, b) => a.projectName.localeCompare(b.projectName)),
+
     sameProjectReferences: projectReferences
       .filter((entry) => entry.projectName === projectName)
       .map(({ reference }) => reference)
@@ -101,9 +122,12 @@ export function findExposures(
   momentFilePaths: string[],
 ): Map<string, Exposure> {
   const projectNames = [
-    projectName,
-    ...context.workspace.dependents.direct(projectName),
+    ...new Set([
+      projectName,
+      ...context.workspace.dependents.direct(projectName),
+    ]),
   ];
+
   const projectReferences = projectNames.flatMap((name) =>
     findReferencesInProject(context, name, new Set(momentFilePaths)),
   );

@@ -33,12 +33,14 @@ export const couldBeAffectedText = (
   projectName: string,
   { dependentCount }: Exposure,
 ): string =>
-  `${plural(dependentCount, 'project')} (everything that uses ${projectName})`;
+  dependentCount === 0
+    ? `none (no other project depends on ${projectName})`
+    : `${plural(dependentCount, 'other project')} (any change in ${projectName} can affect them)`;
 
 export const reallyAffectedText = ({ importers }: Exposure): string =>
   importers.length === 0
-    ? 'no other project'
-    : `${plural(importers.length, 'project')} import this file`;
+    ? 'none (no other project imports this file directly)'
+    : `${plural(importers.length, 'other project')} import this file directly`;
 
 export function suggestionText({
   importers,
@@ -68,7 +70,8 @@ export const usageSummaryLine = ({ count, files }: UsageSummary): string =>
 export const constructionsLine = (summary: UsageSummary): string => {
   const places = plural(summary.count, 'place');
   const files = plural(summary.files, 'file');
+  const isOne = summary.count === 1;
   return summary.method === 'moment(value)'
-    ? `${places} in ${files} turn an existing date or string into a moment`
-    : `${places} in ${files} create a moment for "now"`;
+    ? `${places} in ${files} ${isOne ? 'turns' : 'turn'} an existing date or string into a moment`
+    : `${places} in ${files} ${isOne ? 'creates' : 'create'} a moment for "now"`;
 };
