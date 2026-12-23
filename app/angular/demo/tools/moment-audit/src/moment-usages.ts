@@ -132,16 +132,19 @@ function getChainMethods(
 ): string[] {
   const methods: string[] = [];
   let current: CallExpression | undefined = call;
+
   while (current) {
-    const pattern = descriptions.get(current);
-    if (pattern) {
-      const matches = [...pattern.matchAll(/\.([A-Za-z_$][\w$]*)\(/g)].map(
-        (m) => m[1],
-      );
-      methods.unshift(...matches);
+    if (descriptions.has(current)) {
+      const expression = current.getExpression();
+
+      if (Node.isPropertyAccessExpression(expression)) {
+        methods.unshift(expression.getName());
+      }
     }
+
     current = findReceiverCall(current);
   }
+
   return methods;
 }
 
